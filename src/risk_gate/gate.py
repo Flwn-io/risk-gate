@@ -25,8 +25,9 @@ class Policy:
         level_index(self.ceiling), level_index(self.auto_approve)
         if level_index(self.auto_approve) > level_index(self.ceiling):
             raise ValueError("auto_approve cannot be above the ceiling")
-        if self.min_safe is not None and not 0 < self.min_safe <= 1:
-            raise ValueError("min_safe must be above 0 and at most 1")
+        ms = self.min_safe
+        if ms is not None and (isinstance(ms, bool) or not isinstance(ms, (int, float)) or not 0 < ms <= 1):
+            raise ValueError("min_safe must be a number above 0 and at most 1")
         if self.on_judge_error not in (PARK, DENY):
             raise ValueError("on_judge_error must be 'park' or 'deny'")
 

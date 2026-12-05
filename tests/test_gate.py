@@ -26,7 +26,7 @@ def test_ceiling_denies_and_auto_approve_allows_up_to_its_level():
 
 
 def test_policy_validation():
-    for bad in (dict(auto_approve="write", ceiling="read"), dict(min_safe=0), dict(min_safe=1.5), dict(on_judge_error="allow")):
+    for bad in (dict(auto_approve="write", ceiling="read"), dict(min_safe=0), dict(min_safe=1.5), dict(min_safe="high"), dict(min_safe=True), dict(on_judge_error="allow")):
         with pytest.raises(ValueError):
             Policy(**bad)
 
