@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+*.egg-info/
+dist/
+.env
+*.pem
+.pytest_cache/
+uv.lock
