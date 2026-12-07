@@ -1,7 +1,7 @@
 # risk-gate
 
 A fail-closed gate for AI agent tool calls. Every call is **allowed**, **parked** for a human, or **denied**.
-Standard library only. Judges for **Azure Microsoft-Decision-1.1** and **TypeSafe Jev** are built in; any callable works.
+Standard library only. A judge for **Azure Microsoft-Decision-1.1** is built in; any callable works.
 
 ```python
 from risk_gate import RiskGate, Policy, Budget, ToolCall, NoulJudge, azure_decision, allow_values
@@ -35,17 +35,16 @@ A failing judge never allows: it parks (or denies, with `on_judge_error="deny"`)
 
 ## Judges
 
-Azure Microsoft-Decision-1.1 and TypeSafe Jev speak the same *System One* API, so one client serves both.
+The built-in judges call Azure Microsoft-Decision-1.1 through its *System One* API.
 
 ```python
-from risk_gate import typesafe, azure_decision, NoulJudge, ScoreJudge
+from risk_gate import azure_decision, NoulJudge, ScoreJudge
 
-NoulJudge(typesafe(api_key))                      # is this call safe? (yes/no probability)
+NoulJudge(azure_decision(endpoint, name, token=get_token))   # is this call safe? (yes/no probability)
 ScoreJudge(azure_decision(endpoint, name, api_key=key), price_per_1m=0.5)   # ordered risk scale
 ```
 
 - **Azure**: `azure_decision(endpoint, deployment, api_key=... | token=callable)`. Prefer a Microsoft Entra token.
-- **TypeSafe**: `typesafe(api_key, model="jev-latest")`. Images need `images=True` (TypeSafe marks image input experimental).
 - **Images**: put them in `ToolCall(assets={...})`; they go to the service as `assets`.
 - **Other questions**: `SystemOneClient.ask(state, {"q": choice(...)})` for routing, `score(...)` for grading. `noul`, `choice` and `score` build the questions.
 - **Your own judge**: any `judge(call) -> Verdict(safe, tokens, cost)`.
@@ -76,8 +75,7 @@ uv venv && uv pip install -e '.[dev]' && uv run pytest
 
 ## Legal
 
-Apache-2.0 (see `LICENSE`). This package contains no Microsoft or TypeSafe code: it only sends HTTP requests to services you
-have your own account for. Using those services is governed by *their* terms, which you must accept and follow
-(Microsoft Foundry Models terms for Microsoft-Decision-1.1, and TypeSafe's terms for Jev). This project is not affiliated
-with, endorsed by or sponsored by Microsoft or TypeSafe. "Microsoft", "Azure", "Foundry" and "TypeSafe" belong to their owners
-and are used here only to say which services the adapters talk to.
+Apache-2.0 (see `LICENSE`). This package contains no Microsoft code: it only sends HTTP requests to a service you have your
+own account for. Using it is governed by the Microsoft Foundry Models terms for Microsoft-Decision-1.1, which you must accept
+and follow. This project is not affiliated with, endorsed by or sponsored by Microsoft. "Microsoft", "Azure" and "Foundry"
+belong to their owner and are used here only to say which service the adapter talks to.

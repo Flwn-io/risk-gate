@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "risk-gate"
 version = "0.1.0"
-description = "A fail-closed gate for AI agent tool calls: allow, park for a human, or deny. Pluggable judges (Azure Microsoft-Decision-1.1, TypeSafe Jev)."
+description = "A fail-closed gate for AI agent tool calls: allow, park for a human, or deny. Pluggable judges, with Azure Microsoft-Decision-1.1 built in."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.10"

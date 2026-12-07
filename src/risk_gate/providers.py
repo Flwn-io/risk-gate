@@ -1,4 +1,4 @@
-"""Ready-made clients. Both services take the same questions, so a judge works with either."""
+"""The ready-made client for Azure Microsoft-Decision-1.1."""
 
 from __future__ import annotations
 
@@ -25,17 +25,3 @@ def azure_decision(
         f"{endpoint.rstrip('/')}/providers/microsoft/v1/systemone", headers, model=deployment, timeout=timeout, post=post
     )
 
-
-def typesafe(
-    api_key: str,
-    model: str = "jev-latest",
-    base_url: str = "https://api.typesafe.ai/v1/systemone",
-    images: bool = False,
-    timeout: float = 15,
-    post: Post | None = None,
-) -> SystemOneClient:
-    """TypeSafe Jev. Image input is marked experimental by TypeSafe and needs images=True."""
-    headers = {"Authorization": f"Bearer {api_key}"}
-    if images:
-        headers["TypeSafe-Danger-Zone-Images"] = "true"
-    return SystemOneClient(base_url, headers, model=model, timeout=timeout, post=post)
