@@ -1,4 +1,4 @@
-"""A small client for the System One decision API that Azure Microsoft-Decision-1.1 and TypeSafe Jev both speak:
+"""A small client for the System One decision API of Azure Microsoft-Decision-1.1:
 POST {state, questions, model?, assets?} -> {answers, usage}. Standard library only; swap `post` to use your own HTTP stack."""
 
 from __future__ import annotations
