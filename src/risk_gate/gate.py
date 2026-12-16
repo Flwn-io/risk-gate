@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import logging
-import math
 from typing import Iterable
 
 from risk_gate.budget import Budget
-from risk_gate.judges import Judge
+from risk_gate.judges import Judge, _number
+from risk_gate.systemone import JudgeError
 from risk_gate.rules import Rule
 from risk_gate.types import ALLOW, DENY, LEVELS, PARK, Decision, ToolCall, level_index
 
@@ -73,12 +73,13 @@ class RiskGate:
             log.warning("judge failed for %s: %s", call.tool, type(exc).__name__)
             return Decision(p.on_judge_error, f"judge failed: {type(exc).__name__}", fingerprint)
         self.budget.spend(cost=verdict.cost)
-        safe = verdict.safe  # a custom judge is untrusted too: anything outside 0..1 is a failure, never a pass
-        if isinstance(safe, bool) or not isinstance(safe, (int, float)) or not math.isfinite(safe) or not 0 <= safe <= 1:
-            return Decision(p.on_judge_error, f"judge returned an invalid probability: {safe!r}", fingerprint)
-        if verdict.safe >= p.min_safe:
-            return self._allow(f"judge: safe {verdict.safe:.3f} >= {p.min_safe}", verdict.safe)
-        return Decision(PARK, f"judge: safe {verdict.safe:.3f} < {p.min_safe}", fingerprint, verdict.safe)
+        try:  # a custom judge is untrusted too: anything outside 0..1 is a failure, never a pass
+            safe = _number(verdict.safe, 0, 1, "probability")
+        except JudgeError as exc:
+            return Decision(p.on_judge_error, str(exc), fingerprint)
+        if safe >= p.min_safe:
+            return self._allow(f"judge: safe {safe:.3f} >= {p.min_safe}", safe)
+        return Decision(PARK, f"judge: safe {safe:.3f} < {p.min_safe}", fingerprint, safe)
 
     def _allow(self, reason: str, safe: float | None = None) -> Decision:
         self.budget.spend(actions=1)
