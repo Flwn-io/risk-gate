@@ -4,7 +4,8 @@ import pytest
 
 from risk_gate import (ALLOW, DENY, PARK, Budget, NoulJudge, Policy, RiskGate, ScoreJudge, ToolCall, Verdict,
                        allow_values, azure_decision, deny_tools, level_from_hints, park_tools)
-from risk_gate.systemone import JudgeError
+from risk_gate import Decision
+from risk_gate.systemone import JudgeError, SystemOneClient, noul
 
 
 def call(level="read", tool="t", **arguments):
@@ -157,3 +158,22 @@ def test_malformed_answers_raise_judge_error(answers):
     client = azure(lambda *a: {"answers": answers})
     with pytest.raises(JudgeError):
         NoulJudge(client)(ToolCall("t", {}, "read"))
+
+
+@pytest.mark.parametrize("answers", [{"safe": "x"}, {"safe": None}])
+def test_non_dict_answer_raises_judge_error(answers):
+    client = SystemOneClient("u", {}, post=lambda *a: {"answers": answers})
+    with pytest.raises(JudgeError):
+        client.ask("s", {"safe": noul("q")})
+
+
+@pytest.mark.parametrize("usage", [{"input_tokens": -5}, {"input_tokens": "x"}, {"output_tokens": None}, "x"])
+def test_bad_usage_raises_judge_error(usage):
+    client = SystemOneClient("u", {}, post=lambda *a: {"answers": {"safe": {"type": "noul", "noul": 1}}, "usage": usage})
+    with pytest.raises(JudgeError):
+        _ = client.ask("s", {"safe": noul("q")}).tokens
+
+
+def test_single_level_score_scale_is_rejected():
+    with pytest.raises(ValueError):
+        ScoreJudge(SystemOneClient("u", {}), levels=["a"])
