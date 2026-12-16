@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 import logging
 from typing import Iterable
 
@@ -48,13 +49,17 @@ class RiskGate:
 
     def decide(self, call: ToolCall, approval: str | None = None) -> Decision:
         """`approval` is the fingerprint a human approved. It clears a park for that exact call and nothing else."""
-        p, fingerprint = self.policy, call.fingerprint
+        p = self.policy
         if call.level not in LEVELS:
             return Decision(DENY, f"unknown level {call.level!r}")
         if level_index(call.level) > level_index(p.ceiling):
             return Decision(DENY, f"{call.tool} is {call.level!r}, above the ceiling {p.ceiling!r}")
+        try:
+            fingerprint = call.fingerprint
+        except (TypeError, ValueError):  # arguments that are not plain JSON cannot be bound to an approval
+            return Decision(DENY, "arguments are not JSON serializable")
         for rule in self.rules:
-            if (decision := rule(call)) is not None:
+            if (decision := rule(call)) is not None and decision.action in (DENY, PARK):  # a rule never allows
                 if decision.action == PARK and approval == fingerprint:
                     continue  # a person approved this exact call
                 return Decision(decision.action, decision.reason, fingerprint)
@@ -72,11 +77,14 @@ class RiskGate:
         except Exception as exc:  # network, bad reply, anything: never allow on a failed judge
             log.warning("judge failed for %s: %s", call.tool, type(exc).__name__)
             return Decision(p.on_judge_error, f"judge failed: {type(exc).__name__}", fingerprint)
-        self.budget.spend(cost=verdict.cost)
-        try:  # a custom judge is untrusted too: anything outside 0..1 is a failure, never a pass
+        try:  # a custom judge is untrusted too: a bad probability or cost is a failure, never a pass or a refund
             safe = _number(verdict.safe, 0, 1, "probability")
-        except JudgeError as exc:
-            return Decision(p.on_judge_error, str(exc), fingerprint)
+            cost = Decimal(str(verdict.cost))
+            if not cost.is_finite() or cost < 0:
+                raise JudgeError(f"judge returned an invalid cost: {verdict.cost!r}")
+        except Exception as exc:
+            return Decision(p.on_judge_error, f"judge failed: {type(exc).__name__}", fingerprint)
+        self.budget.spend(cost=cost)
         if safe >= p.min_safe:
             return self._allow(f"judge: safe {safe:.3f} >= {p.min_safe}", safe)
         return Decision(PARK, f"judge: safe {safe:.3f} < {p.min_safe}", fingerprint, safe)
