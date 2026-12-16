@@ -47,7 +47,3 @@ class Decision:
     reason: str = ""
     fingerprint: str = ""  # on a park: store this with the approval request, pass it back as `approval`
     safe: float | None = None  # the judge's safe probability, when a judge ran
-
-
-class Denied(PermissionError):
-    pass
