@@ -4,7 +4,8 @@ import pytest
 
 from risk_gate import (ALLOW, DENY, PARK, Budget, NoulJudge, Policy, RiskGate, ScoreJudge, ToolCall, Verdict,
                        allow_values, azure_decision, deny_tools, level_from_hints, park_tools)
-from risk_gate.systemone import JudgeError
+from risk_gate import Decision
+from risk_gate.systemone import JudgeError, SystemOneClient, noul
 
 
 def call(level="read", tool="t", **arguments):
@@ -157,3 +158,49 @@ def test_malformed_answers_raise_judge_error(answers):
     client = azure(lambda *a: {"answers": answers})
     with pytest.raises(JudgeError):
         NoulJudge(client)(ToolCall("t", {}, "read"))
+
+
+@pytest.mark.parametrize("cost", [Decimal(-5), Decimal("NaN"), None])
+def test_invalid_judge_cost_never_allows_or_touches_the_budget(cost):
+    budget = Budget(cost=1)
+    gate = RiskGate(Policy(min_safe=0.5), budget, judge=lambda c: Verdict(1.0, cost=cost))
+    assert gate.decide(call("write")).action == PARK
+    assert budget.cost == 1
+
+
+@pytest.mark.parametrize("answers", [{"safe": "x"}, {"safe": None}])
+def test_non_dict_answer_raises_judge_error(answers):
+    client = SystemOneClient("u", {}, post=lambda *a: {"answers": answers})
+    with pytest.raises(JudgeError):
+        client.ask("s", {"safe": noul("q")})
+
+
+@pytest.mark.parametrize("usage", [{"input_tokens": -5}, {"input_tokens": "x"}, {"output_tokens": None}, "x"])
+def test_bad_usage_raises_judge_error(usage):
+    client = SystemOneClient("u", {}, post=lambda *a: {"answers": {"safe": {"type": "noul", "noul": 1}}, "usage": usage})
+    with pytest.raises(JudgeError):
+        _ = client.ask("s", {"safe": noul("q")}).tokens
+
+
+def test_unhashable_argument_value_is_denied_not_a_crash():
+    gate = RiskGate(Policy(auto_approve="write"), rules=[allow_values("repo", {"a"})])
+    assert gate.decide(call("write", repo=["a"])).action == DENY
+
+
+def test_a_rule_cannot_allow_past_the_budget():
+    with pytest.raises(ValueError):
+        allow_values("repo", {"a"}, otherwise=ALLOW)
+    gate = RiskGate(Policy(auto_approve="write"), Budget(actions=0), rules=[lambda c: Decision(ALLOW, "x")])
+    assert gate.decide(call("write")).action == DENY
+
+
+def test_unserializable_arguments_are_denied_not_a_crash():
+    gate = RiskGate(Policy(auto_approve="write"))
+    assert gate.decide(ToolCall("t", {1: 1, "a": 2}, "bogus")).action == DENY
+    assert gate.decide(ToolCall("t", {1: 1, "a": 2}, "write")).action == DENY
+    assert gate.decide(ToolCall("t", {"x": object()}, "write")).action == DENY
+
+
+def test_single_level_score_scale_is_rejected():
+    with pytest.raises(ValueError):
+        ScoreJudge(SystemOneClient("u", {}), levels=["a"])

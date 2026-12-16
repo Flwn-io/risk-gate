@@ -38,7 +38,13 @@ class Reply:
 
     @property
     def tokens(self) -> int:
-        return int(self.usage.get("input_tokens", 0)) + int(self.usage.get("output_tokens", 0))
+        try:
+            counts = [int(self.usage.get(key, 0)) for key in ("input_tokens", "output_tokens")]
+        except (AttributeError, TypeError, ValueError):
+            counts = [-1]
+        if min(counts) < 0:  # a negative count would refund the budget
+            raise JudgeError("decision service returned unusable usage")
+        return sum(counts)
 
 
 def _urllib_post(url: str, headers: Mapping[str, str], body: dict[str, Any], timeout: float) -> dict[str, Any]:
@@ -79,6 +85,6 @@ class SystemOneClient:
         if not isinstance(answers, dict) or set(questions) - set(answers):
             raise JudgeError("decision service returned no usable answers")
         for name, question in questions.items():
-            if answers[name].get("type") != question["type"]:
+            if not isinstance(answers[name], dict) or answers[name].get("type") != question["type"]:
                 raise JudgeError(f"unexpected answer type for {name!r}")
         return Reply(answers, data.get("usage") or {})

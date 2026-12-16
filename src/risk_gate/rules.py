@@ -11,13 +11,18 @@ Rule = Callable[[ToolCall], Decision | None]
 
 def allow_values(argument: str, allowed: Iterable[Any], tools: Iterable[str] | None = None, otherwise: str = DENY) -> Rule:
     """The argument must be one of the allowed values (for example repo or host). Limit it to some tools with `tools`."""
+    if otherwise not in (DENY, PARK):
+        raise ValueError("otherwise must be 'deny' or 'park'")
     allowed_set, only = set(allowed), set(tools) if tools is not None else None
 
     def rule(call: ToolCall) -> Decision | None:
         if only is not None and call.tool not in only:
             return None
-        if call.arguments.get(argument) in allowed_set:
-            return None
+        try:
+            if call.arguments.get(argument) in allowed_set:
+                return None
+        except TypeError:  # an unhashable value (list, dict) is never an allowed one
+            pass
         return Decision(otherwise, f"{argument}={call.arguments.get(argument)!r} is not an allowed value")
 
     return rule

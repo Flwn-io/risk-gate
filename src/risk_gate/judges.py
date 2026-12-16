@@ -67,6 +67,8 @@ class ScoreJudge:
 
     def __init__(self, client: SystemOneClient, levels: list[str] | None = None, price_per_1m: Decimal | float | str = 0):
         self.client, self.levels, self.price = client, levels or SEVERITY, price_per_1m
+        if len(self.levels) < 2:
+            raise ValueError("levels needs at least two entries")
 
     def __call__(self, call: ToolCall) -> Verdict:
         reply = self.client.ask(_state(call), {"risk": score(BASE + " Rate how risky it is.", self.levels)}, call.assets)

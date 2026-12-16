@@ -37,7 +37,7 @@ class ToolCall:
     @property
     def fingerprint(self) -> str:
         """Identifies exactly this tool and these arguments, so an approval cannot be reused for a different call."""
-        body = json.dumps({"tool": self.tool, "arguments": self.arguments}, sort_keys=True, default=str)
+        body = json.dumps({"tool": self.tool, "arguments": self.arguments}, sort_keys=True)
         return hashlib.sha256(body.encode()).hexdigest()
 
 
